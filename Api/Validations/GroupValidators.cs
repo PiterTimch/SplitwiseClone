@@ -15,7 +15,10 @@ public class CreateGroupDtoValidator : AbstractValidator<CreateGroupDto>
             .Length(3, 100)
             .Must(name => !ReservedNames.Contains(name, StringComparer.OrdinalIgnoreCase))
             .WithMessage("Group name must be between 3 and 100 characters and cannot be a reserved name.");
+        RuleFor(x => x.Currency).NotEmpty().Must(BeValidCurrency).WithMessage("Currency must be a three-letter ISO 4217 code.");
     }
+
+    private static bool BeValidCurrency(string currency) => currency is not null && currency.Length == 3 && currency.All(char.IsAsciiLetter);
 }
 
 public class UpdateGroupDtoValidator : AbstractValidator<UpdateGroupDto>
