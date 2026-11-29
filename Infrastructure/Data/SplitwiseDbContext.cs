@@ -15,6 +15,7 @@ public class SplitwiseDbContext : IdentityDbContext<ApplicationUser, IdentityRol
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<ExpenseSplit> ExpenseSplits => Set<ExpenseSplit>();
+    public DbSet<Currency> Currencies => Set<Currency>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +43,24 @@ public class SplitwiseDbContext : IdentityDbContext<ApplicationUser, IdentityRol
             builder.ToTable("Group");
             builder.HasKey(g => g.Id);
             builder.Property(g => g.Name).IsRequired().HasMaxLength(100);
+            builder.Property(g => g.CurrencyCode).IsRequired().HasMaxLength(3);
+            builder.HasOne(g => g.Currency)
+                .WithMany(c => c.Groups)
+                .HasForeignKey(g => g.CurrencyCode)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Currency>(builder =>
+        {
+            builder.ToTable("Currency");
+            builder.HasKey(currency => currency.Code);
+            builder.Property(currency => currency.Code).HasMaxLength(3).IsRequired();
+            builder.Property(currency => currency.Name).HasMaxLength(100).IsRequired();
+            builder.HasData(
+                new Currency { Code = "EUR", Name = "Euro" },
+                new Currency { Code = "PLN", Name = "Polish złoty" },
+                new Currency { Code = "UAH", Name = "Ukrainian hryvnia" },
+                new Currency { Code = "USD", Name = "US dollar" });
         });
 
         modelBuilder.Entity<GroupMember>(builder =>
@@ -66,6 +85,20 @@ public class SplitwiseDbContext : IdentityDbContext<ApplicationUser, IdentityRol
             builder.HasKey(e => e.Id);
             builder.Property(e => e.Description).IsRequired().HasMaxLength(255);
             builder.Property(e => e.TotalCost).HasPrecision(18, 2).IsRequired();
+            builder.Property(e => e.OriginalAmount).HasPrecision(18, 2).IsRequired();
+            builder.Property(e => e.OriginalCurrencyCode).HasMaxLength(3).IsRequired();
+            builder.Property(e => e.ExchangeRate).HasPrecision(18, 6).IsRequired();
+            builder.Property(e => e.GroupCurrencyCode).HasMaxLength(3).IsRequired();
+
+            builder.HasOne(e => e.OriginalCurrency)
+                .WithMany(c => c.OriginalExpenses)
+                .HasForeignKey(e => e.OriginalCurrencyCode)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(e => e.GroupCurrency)
+                .WithMany(c => c.GroupExpenses)
+                .HasForeignKey(e => e.GroupCurrencyCode)
+                .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasOne(e => e.Group)
                 .WithMany(g => g.Expenses)
