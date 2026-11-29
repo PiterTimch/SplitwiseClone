@@ -6,6 +6,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using SplitwiseClone.Application.Interfaces;
 using SplitwiseClone.Application.Interfaces.Repositories;
@@ -13,6 +16,8 @@ using SplitwiseClone.Domain.Entities;
 using SplitwiseClone.Infrastructure.Data;
 using SplitwiseClone.Infrastructure.Repositories.Implementations;
 using SplitwiseClone.Infrastructure.Services;
+using SplitwiseClone.Application.Exceptions;
+using SplitwiseClone.Application.Services;
 
 public static class ServiceCollectionExtensions
 {
@@ -46,6 +51,19 @@ public static class ServiceCollectionExtensions
 
         services.AddDbContext<SplitwiseDbContext>(options =>
             options.UseNpgsql(connectionString));
+        services.Configure<NbuOptions>(configuration.GetSection("Nbu"));
+        services.Configure<ExpenseOptions>(configuration.GetSection("Nbu"));
+        services.AddMemoryCache();
+        services.AddHttpClient<NbuExchangeRateProvider>((provider, client) =>
+        {
+            var settings = provider.GetRequiredService<IOptions<NbuOptions>>().Value;
+            client.BaseAddress = new Uri(settings.BaseAddress);
+        }).AddStandardResilienceHandler(options =>
+        {
+            options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(20);
+            options.Retry.MaxRetryAttempts = 3;
+        });
+        services.AddScoped<SplitwiseClone.Application.Interfaces.IExchangeRateProvider>(provider => provider.GetRequiredService<NbuExchangeRateProvider>());
         services.AddIdentity<ApplicationUser, IdentityRole<int>>(options =>
         {
             options.Password.RequireDigit = true;
@@ -84,6 +102,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IGroupMemberRepository, GroupMemberRepository>();
         services.AddScoped<IExpenseRepository, ExpenseRepository>();
+        services.AddScoped<ICurrencyRepository, CurrencyRepository>();
         services.AddScoped<IExpenseSplitRepository, ExpenseSplitRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
