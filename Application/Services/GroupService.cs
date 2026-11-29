@@ -6,7 +6,7 @@ using SplitwiseClone.Application.Interfaces;
 using SplitwiseClone.Application.Interfaces.Repositories;
 using SplitwiseClone.Domain.Entities;
 
-public sealed class GroupService(IUnitOfWork unitOfWork) : IGroupService
+public sealed class GroupService(IUnitOfWork unitOfWork, ICurrencyRepository currencies) : IGroupService
 {
     public async Task<IEnumerable<GroupResponseDto>> GetAllAsync(int currentUserId, CancellationToken cancellationToken = default)
     {
@@ -29,7 +29,13 @@ public sealed class GroupService(IUnitOfWork unitOfWork) : IGroupService
             throw new EntityNotFoundException("User", currentUserId);
         }
 
-        var group = new Group { Name = dto.Name, CreatedAt = DateTime.UtcNow };
+        var currencyCode = dto.Currency.ToUpperInvariant();
+        if (await currencies.GetByCodeAsync(currencyCode, cancellationToken) is null)
+        {
+            throw new CurrencyNotFoundException(currencyCode);
+        }
+
+        var group = new Group { Name = dto.Name, CurrencyCode = currencyCode, CreatedAt = DateTime.UtcNow };
         group.Members.Add(new GroupMember { UserId = currentUserId, JoinedAt = DateTime.UtcNow });
         await unitOfWork.Groups.AddAsync(group, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -103,6 +109,7 @@ public sealed class GroupService(IUnitOfWork unitOfWork) : IGroupService
     private static GroupResponseDto Map(Group group) => new(
         group.Id,
         group.Name,
+        group.CurrencyCode,
         group.CreatedAt,
         group.Members.Select(Map).ToList());
 
