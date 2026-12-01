@@ -2,7 +2,9 @@ using Moq;
 using SplitwiseClone.Application.DTOs.Expenses;
 using SplitwiseClone.Application.Exceptions;
 using SplitwiseClone.Application.Interfaces.Repositories;
+using SplitwiseClone.Application.Interfaces;
 using SplitwiseClone.Application.Services;
+using Microsoft.Extensions.Options;
 using SplitwiseClone.Domain.Entities;
 using Xunit;
 
@@ -49,6 +51,31 @@ public sealed class ExpenseServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_ConvertsAmountAndSharesUsingRate()
+    {
+        var fixture = new Fixture();
+        fixture.Group.Members.Add(new GroupMember { GroupId = 10, UserId = 1 });
+        fixture.Group.CurrencyCode = "UAH";
+        fixture.Currencies.Setup(repository => repository.GetByCodeAsync(It.IsAny<string>(), default))
+            .ReturnsAsync((string code, CancellationToken _) => new Currency { Code = code, Name = code });
+        fixture.Groups.Setup(repository => repository.GetByIdWithDetailsAsync(10, default)).ReturnsAsync(fixture.Group);
+        fixture.Rates.Setup(rate => rate.GetHryvniaRateAsync("EUR", It.IsAny<DateOnly>(), default)).ReturnsAsync(40.123456m);
+        fixture.Expenses.Setup(repository => repository.AddAsync(It.IsAny<Expense>(), default)).Returns(Task.CompletedTask);
+        fixture.Expenses.Setup(repository => repository.GetByIdWithDetailsAsync(It.IsAny<int>(), default)).ReturnsAsync((Expense?)null);
+        var request = new CreateExpenseDto("Dinner", 10m, new DateTime(2026, 11, 27), 10, false, ExpenseSplitMode.Equal, [new(1, 10m, 10m)], "eur");
+
+        var result = await fixture.Service.CreateAsync(1, request);
+
+        Assert.Equal(401.23m, result.TotalCost);
+        Assert.Equal(10m, result.OriginalAmount);
+        Assert.Equal("EUR", result.OriginalCurrency);
+        Assert.Equal(40.123456m, result.ExchangeRate);
+        Assert.Equal("UAH", result.GroupCurrency);
+        Assert.Equal(401.23m, result.Splits.Single().PaidShare);
+        Assert.Equal(401.23m, result.Splits.Single().OwedShare);
+    }
+
+    [Fact]
     public async Task GetByGroupAsync_RejectsNonMemberBeforeReadingExpenses()
     {
         var fixture = new Fixture();
@@ -77,7 +104,9 @@ public sealed class ExpenseServiceTests
         public Mock<IExpenseRepository> Expenses { get; } = new();
         public Mock<IGroupRepository> Groups { get; } = new();
         public Mock<IUserRepository> Users { get; } = new();
-        public Group Group { get; } = new() { Id = 10, Name = "Trip" };
+        public Mock<IExchangeRateProvider> Rates { get; } = new();
+        public Mock<ICurrencyRepository> Currencies { get; } = new();
+        public Group Group { get; } = new() { Id = 10, Name = "Trip", CurrencyCode = "UAH" };
         public ExpenseService Service { get; }
 
         public Fixture()
@@ -85,7 +114,10 @@ public sealed class ExpenseServiceTests
             Unit.SetupGet(unit => unit.Expenses).Returns(Expenses.Object);
             Unit.SetupGet(unit => unit.Groups).Returns(Groups.Object);
             Unit.SetupGet(unit => unit.Users).Returns(Users.Object);
-            Service = new ExpenseService(Unit.Object);
+            Rates.Setup(rate => rate.GetHryvniaRateAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>())).ReturnsAsync(1m);
+            Currencies.Setup(repository => repository.GetByCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((string code, CancellationToken _) => new Currency { Code = code, Name = code });
+            Service = new ExpenseService(Unit.Object, Rates.Object, Currencies.Object, Options.Create(new ExpenseOptions()));
         }
     }
 
