@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using SplitwiseClone.Domain.Exceptions;
+using SplitwiseClone.Application.Exceptions;
 
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
@@ -17,6 +18,9 @@ public sealed class GlobalExceptionHandler(
             ValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
             NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
             ConflictException => (StatusCodes.Status409Conflict, "Request conflicts with current state"),
+            ExchangeRateUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Exchange rate service unavailable"),
+            ExchangeRateNotFoundException => (StatusCodes.Status400BadRequest, "Exchange rate not found"),
+            CurrencyNotFoundException => (StatusCodes.Status400BadRequest, "Currency not found"),
             Domain.Exceptions.UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };

@@ -5,8 +5,9 @@ using SplitwiseClone.Application.Exceptions;
 using SplitwiseClone.Application.Interfaces;
 using SplitwiseClone.Application.Interfaces.Repositories;
 using SplitwiseClone.Domain.Entities;
+using Microsoft.Extensions.Options;
 
-public sealed class ExpenseService(IUnitOfWork unitOfWork) : IExpenseService
+public sealed class ExpenseService(IUnitOfWork unitOfWork, IExchangeRateProvider exchangeRateProvider, ICurrencyRepository currencies, IOptions<ExpenseOptions> settings) : IExpenseService
 {
     public IReadOnlyCollection<ExpenseSplitMode> GetSplitModes() => Enum.GetValues<ExpenseSplitMode>();
 
@@ -59,13 +60,35 @@ public sealed class ExpenseService(IUnitOfWork unitOfWork) : IExpenseService
             await EnsureValidParticipantsAsync(dto.Splits!, cancellationToken);
         }
 
+        var originalCurrency = (dto.Currency ?? group?.CurrencyCode ?? settings.Value.DefaultCurrency).ToUpperInvariant();
+        var groupCurrency = group?.CurrencyCode ?? settings.Value.DefaultCurrency.ToUpperInvariant();
+        foreach (var currencyCode in new[] { originalCurrency, groupCurrency }.Distinct())
+        {
+            if (await currencies.GetByCodeAsync(currencyCode, cancellationToken) is null)
+                throw new CurrencyNotFoundException(currencyCode);
+        }
+        var date = dto.Date ?? DateTime.UtcNow;
+        if (date == default) throw new EntityConflictException("Expense date must be a valid date.");
+        var expenseDate = DateOnly.FromDateTime(date);
+        var rateDate = expenseDate > GetKyivToday() ? GetKyivToday() : expenseDate;
+        var rate = originalCurrency == groupCurrency ? 1m : await GetCrossRateAsync(originalCurrency, groupCurrency, rateDate, cancellationToken);
+        var convertedCost = decimal.Round(dto.TotalCost * rate, 2, MidpointRounding.AwayFromZero);
         var splits = ExpenseSplitCalculator.Calculate(dto.TotalCost, dto.SplitMode, dto.Splits!);
+        if (rate != 1m)
+        {
+            ConvertShares(splits, convertedCost, rate, true);
+            ConvertShares(splits, convertedCost, rate, false);
+        }
 
         var expense = new Expense
         {
             Description = dto.Description.Trim(),
-            TotalCost = dto.TotalCost,
-            Date = dto.Date ?? DateTime.UtcNow,
+            TotalCost = convertedCost,
+            OriginalAmount = dto.TotalCost,
+            OriginalCurrencyCode = originalCurrency,
+            ExchangeRate = decimal.Round(rate, 6, MidpointRounding.AwayFromZero),
+            GroupCurrencyCode = groupCurrency,
+            Date = date,
             GroupId = group?.Id,
             CreatedByUserId = currentUserId,
             IsPayment = dto.IsPayment,
@@ -208,6 +231,10 @@ public sealed class ExpenseService(IUnitOfWork unitOfWork) : IExpenseService
         expense.Id,
         expense.Description,
         expense.TotalCost,
+        expense.OriginalAmount,
+        expense.OriginalCurrencyCode,
+        expense.ExchangeRate,
+        expense.GroupCurrencyCode,
         expense.Date,
         expense.GroupId,
         expense.Group?.Name,
@@ -221,4 +248,32 @@ public sealed class ExpenseService(IUnitOfWork unitOfWork) : IExpenseService
             split.User?.FullName,
             split.PaidShare,
             split.OwedShare)).ToList());
+
+    private async Task<decimal> GetCrossRateAsync(string source, string target, DateOnly date, CancellationToken cancellationToken)
+    {
+        var sourceRate = await exchangeRateProvider.GetHryvniaRateAsync(source, date, cancellationToken);
+        var targetRate = await exchangeRateProvider.GetHryvniaRateAsync(target, date, cancellationToken);
+        return decimal.Round(sourceRate / targetRate, 6, MidpointRounding.AwayFromZero);
+    }
+
+    private static void ConvertShares(IReadOnlyList<ExpenseSplit> splits, decimal total, decimal rate, bool paid)
+    {
+        foreach (var split in splits)
+        {
+            if (paid) split.PaidShare = decimal.Round(split.PaidShare * rate, 2, MidpointRounding.AwayFromZero);
+            else split.OwedShare = decimal.Round(split.OwedShare * rate, 2, MidpointRounding.AwayFromZero);
+        }
+        var difference = total - splits.Sum(split => paid ? split.PaidShare : split.OwedShare);
+        var largest = splits.OrderByDescending(split => paid ? split.PaidShare : split.OwedShare).First();
+        if (paid) largest.PaidShare += difference;
+        else largest.OwedShare += difference;
+    }
+
+    private static DateOnly GetKyivToday()
+    {
+        TimeZoneInfo zone;
+        try { zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Kyiv"); }
+        catch (TimeZoneNotFoundException) { zone = TimeZoneInfo.FindSystemTimeZoneById("FLE Standard Time"); }
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone));
+    }
 }

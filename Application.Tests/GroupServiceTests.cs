@@ -19,7 +19,8 @@ public sealed class GroupServiceTests
             .Callback<Group, CancellationToken>((group, _) => group.Id = 4).Returns(Task.CompletedTask);
         fixture.Groups.Setup(repository => repository.GetByIdWithDetailsAsync(4, default))
             .ReturnsAsync(new Group { Id = 4, Name = "Trip", Members = [new GroupMember { UserId = 7 }] });
-        var result = await fixture.Service.CreateAsync(7, new CreateGroupDto("Trip"));
+        fixture.Currencies.Setup(repository => repository.GetByCodeAsync("UAH", default)).ReturnsAsync(new Currency { Code = "UAH", Name = "Hryvnia" });
+        var result = await fixture.Service.CreateAsync(7, new CreateGroupDto("Trip", "uah"));
         Assert.Equal(7, Assert.Single(result.Members).UserId);
     }
 
@@ -118,6 +119,7 @@ public sealed class GroupServiceTests
         public Mock<IGroupMemberRepository> Members { get; } = new();
         public Mock<IUserRepository> Users { get; } = new();
         public Mock<IExpenseRepository> Expenses { get; } = new();
+        public Mock<ICurrencyRepository> Currencies { get; } = new();
         public GroupService Service { get; }
 
         public Fixture()
@@ -126,7 +128,7 @@ public sealed class GroupServiceTests
             Unit.SetupGet(unit => unit.GroupMembers).Returns(Members.Object);
             Unit.SetupGet(unit => unit.Users).Returns(Users.Object);
             Unit.SetupGet(unit => unit.Expenses).Returns(Expenses.Object);
-            Service = new GroupService(Unit.Object);
+            Service = new GroupService(Unit.Object, Currencies.Object);
         }
     }
 }

@@ -17,7 +17,8 @@ public record CreateExpenseDto(
     int? GroupId,
     bool IsPayment,
     ExpenseSplitMode SplitMode,
-    List<CreateExpenseSplitDto>? Splits);
+    List<CreateExpenseSplitDto>? Splits,
+    string? Currency = null);
 
 public record UpdateExpenseDto(
     string Description,
@@ -33,6 +34,10 @@ public record ExpenseResponseDto(
     int Id,
     string Description,
     decimal TotalCost,
+    decimal OriginalAmount,
+    string OriginalCurrency,
+    decimal ExchangeRate,
+    string GroupCurrency,
     DateTime Date,
     int? GroupId,
     string? GroupName,

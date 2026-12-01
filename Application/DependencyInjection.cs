@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IBalanceService, BalanceService>();
+        services.AddScoped<ICurrencyService, CurrencyService>();
 
         return services;
     }
