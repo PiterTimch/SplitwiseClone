@@ -43,7 +43,11 @@ public sealed class NbuExchangeRateProviderTests
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var provider = new NbuExchangeRateProvider(client, cache);
 
-        await Assert.ThrowsAsync<ExchangeRateNotFoundException>(() => provider.GetHryvniaRateAsync("EUR", new DateOnly(2026, 11, 27)));
+        var exception = await Assert.ThrowsAsync<ExchangeRateNotFoundException>(() => provider.GetHryvniaRateAsync("EUR", new DateOnly(2026, 11, 27)));
+
+        Assert.Contains("No exchange rate is available", exception.Message);
+        Assert.Contains("EUR", exception.Message);
+        Assert.Contains("2026-11-27", exception.Message);
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> response) : HttpMessageHandler
