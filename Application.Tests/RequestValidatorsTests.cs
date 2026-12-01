@@ -26,7 +26,7 @@ public sealed class RequestValidatorsTests
     [InlineData("Admin")]
     public void CreateGroup_InvalidName_ReturnsOneError(string name)
     {
-        var result = new CreateGroupDtoValidator().Validate(new CreateGroupDto(name));
+        var result = new CreateGroupDtoValidator().Validate(new CreateGroupDto(name, "UAH"));
 
         Assert.Single(result.Errors, error => error.PropertyName == "Name");
     }

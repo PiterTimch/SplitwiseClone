@@ -36,7 +36,7 @@ public sealed class InputValidatorTests
     [InlineData("SYSTEM")]
     public void CreateGroupValidator_RejectsShortOrReservedNames(string name)
     {
-        var result = new CreateGroupDtoValidator().Validate(new CreateGroupDto(name));
+        var result = new CreateGroupDtoValidator().Validate(new CreateGroupDto(name, "UAH"));
 
         Assert.Contains(result.Errors, error => error.PropertyName == "Name");
     }
@@ -59,6 +59,18 @@ public sealed class InputValidatorTests
         var result = new CreateExpenseDtoValidator().Validate(dto);
 
         Assert.Contains(result.Errors, error => error.PropertyName == "GroupId");
+    }
+
+    [Theory]
+    [InlineData("eUr", true)]
+    [InlineData("US", false)]
+    [InlineData("1UA", false)]
+    public void CreateExpenseValidator_ValidatesCurrencyCode(string currency, bool valid)
+    {
+        var dto = new CreateExpenseDto("Dinner", 10m, null, null, false, ExpenseSplitMode.Equal, [new(1, 10m, 0m)], currency);
+        var result = new CreateExpenseDtoValidator().Validate(dto);
+
+        Assert.Equal(valid, result.Errors.All(error => error.PropertyName != "Currency"));
     }
 
     [Theory]
