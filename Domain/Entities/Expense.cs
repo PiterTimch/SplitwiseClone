@@ -20,6 +20,9 @@ public class Expense : IEntity<int>
     public ApplicationUser? CreatedByUser { get; set; }
     public bool IsPayment { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? ReceiptKey { get; set; }
+    public string? ReceiptContentType { get; set; }
+    public string? ReceiptFileName { get; set; }
 
     public ICollection<ExpenseSplit> Splits { get; set; } = new List<ExpenseSplit>();
 }
