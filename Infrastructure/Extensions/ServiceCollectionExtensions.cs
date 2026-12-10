@@ -53,6 +53,10 @@ public static class ServiceCollectionExtensions
             options.UseNpgsql(connectionString));
         services.Configure<NbuOptions>(configuration.GetSection("Nbu"));
         services.Configure<ExpenseOptions>(configuration.GetSection("Nbu"));
+        services.Configure<StorageOptions>(configuration.GetSection("Storage"));
+        services.Configure<SplitwiseClone.Application.Services.ReceiptOptions>(configuration.GetSection("Storage"));
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddScoped<SplitwiseClone.Domain.Abstractions.IFileStorageService, S3FileStorageService>();
         services.AddMemoryCache();
         services.AddHttpClient<NbuExchangeRateProvider>((provider, client) =>
         {

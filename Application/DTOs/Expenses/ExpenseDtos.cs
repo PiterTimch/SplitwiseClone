@@ -45,4 +45,5 @@ public record ExpenseResponseDto(
     string? CreatedByUserName,
     bool IsPayment,
     DateTime CreatedAt,
-    List<ExpenseSplitResponseDto> Splits);
+    List<ExpenseSplitResponseDto> Splits,
+    bool HasReceipt);

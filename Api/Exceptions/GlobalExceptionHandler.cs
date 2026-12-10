@@ -20,6 +20,10 @@ public sealed class GlobalExceptionHandler(
             ConflictException => (StatusCodes.Status409Conflict, "Request conflicts with current state"),
             ExchangeRateUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Exchange rate service unavailable"),
             ExchangeRateNotFoundException => (StatusCodes.Status400BadRequest, "Exchange rate not found"),
+            SplitwiseClone.Application.Exceptions.ReceiptAccessDeniedException => (StatusCodes.Status403Forbidden, "Forbidden"),
+            SplitwiseClone.Application.Exceptions.FileStorageUnavailableException => (StatusCodes.Status503ServiceUnavailable, "File storage unavailable"),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "Payload too large"),
+            InvalidDataException => (StatusCodes.Status413PayloadTooLarge, "Payload too large"),
             CurrencyNotFoundException => (StatusCodes.Status400BadRequest, "Currency not found"),
             Domain.Exceptions.UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")

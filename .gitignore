@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Local development secrets
 Api/appsettings.Development.json
+.env
+.env.*
+!.env.example
