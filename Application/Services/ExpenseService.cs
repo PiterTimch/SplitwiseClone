@@ -247,7 +247,8 @@ public sealed class ExpenseService(IUnitOfWork unitOfWork, IExchangeRateProvider
             split.UserId,
             split.User?.FullName,
             split.PaidShare,
-            split.OwedShare)).ToList());
+            split.OwedShare)).ToList(),
+        expense.ReceiptKey is not null);
 
     private async Task<decimal> GetCrossRateAsync(string source, string target, DateOnly date, CancellationToken cancellationToken)
     {

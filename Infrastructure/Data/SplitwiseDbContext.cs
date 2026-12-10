@@ -89,6 +89,9 @@ public class SplitwiseDbContext : IdentityDbContext<ApplicationUser, IdentityRol
             builder.Property(e => e.OriginalCurrencyCode).HasMaxLength(3).IsRequired();
             builder.Property(e => e.ExchangeRate).HasPrecision(18, 6).IsRequired();
             builder.Property(e => e.GroupCurrencyCode).HasMaxLength(3).IsRequired();
+            builder.Property(e => e.ReceiptKey).HasMaxLength(300);
+            builder.Property(e => e.ReceiptContentType).HasMaxLength(100);
+            builder.Property(e => e.ReceiptFileName).HasMaxLength(255);
 
             builder.HasOne(e => e.OriginalCurrency)
                 .WithMany(c => c.OriginalExpenses)
