@@ -8,8 +8,30 @@ using SplitwiseClone.Application.Interfaces;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class ExpensesController(IExpenseService expenseService) : AuthenticatedControllerBase
+public class ExpensesController(IExpenseService expenseService, IReceiptService receiptService) : AuthenticatedControllerBase
 {
+    [HttpPost("{id:int}/receipt/upload-url")]
+    public async Task<ActionResult<ReceiptUploadUrlResponseDto>> CreateReceiptUploadUrl(int id, [FromBody] ReceiptUploadRequestDto request, CancellationToken cancellationToken)
+    {
+        return Ok(await receiptService.CreateUploadUrlAsync(id, CurrentUserId, request, cancellationToken));
+    }
+
+    [HttpPost("{id:int}/receipt/confirm")]
+    public async Task<ActionResult<ReceiptResponseDto>> ConfirmReceiptUpload(int id, [FromBody] ConfirmReceiptUploadDto request, CancellationToken cancellationToken)
+    {
+        return Ok(await receiptService.ConfirmUploadAsync(id, CurrentUserId, request, cancellationToken));
+    }
+
+    [HttpGet("{id:int}/receipt")]
+    public async Task<ActionResult<ReceiptResponseDto>> GetReceipt(int id, CancellationToken cancellationToken) =>
+        Ok(await receiptService.GetAsync(id, CurrentUserId, cancellationToken));
+
+    [HttpDelete("{id:int}/receipt")]
+    public async Task<IActionResult> DeleteReceipt(int id, CancellationToken cancellationToken)
+    {
+        await receiptService.DeleteAsync(id, CurrentUserId, cancellationToken);
+        return NoContent();
+    }
     [HttpGet("split-modes")]
     public ActionResult<IEnumerable<ExpenseSplitMode>> GetSplitModes()
     {
