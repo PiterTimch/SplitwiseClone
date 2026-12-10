@@ -4,9 +4,11 @@ using Microsoft.OpenApi;
 using SplitwiseClone.Application;
 using SplitwiseClone.Api.Exceptions;
 using SplitwiseClone.Api.Filters;
+using SplitwiseClone.Api;
 using SplitwiseClone.Api.Validations;
 using SplitwiseClone.Infrastructure.Extensions;
 
+EnvironmentFileLoader.Load();
 var builder = WebApplication.CreateBuilder(args);
 ValidatorOptions.Global.LanguageManager.Enabled = false;
 

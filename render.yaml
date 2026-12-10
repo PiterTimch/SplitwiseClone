@@ -15,3 +15,13 @@ services:
         generateValue: true
       - key: Cors__AllowedOrigins__0
         sync: false
+      - key: Storage__ServiceUrl
+        sync: false
+      - key: Storage__Region
+        sync: false
+      - key: Storage__BucketName
+        sync: false
+      - key: Storage__AccessKeyId
+        sync: false
+      - key: Storage__SecretAccessKey
+        sync: false
